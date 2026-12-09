@@ -47,6 +47,8 @@ export function useWindowCorners(): void {
     const corner = windowCorner(maximized, fullscreen)
     root.style.setProperty('--window-radius', `${corner.radius}px`)
     root.toggleAttribute('data-squircle', corner.squircle)
+    // The screen edge is square here, but the cards float inside a frame and stay rounded.
+    root.style.setProperty('--card-floor', fullscreen || maximized ? '8px' : '0px')
     const zoom = (): void => root.style.setProperty('--zoom', String(window.outerWidth / window.innerWidth || 1))
     zoom()
     window.addEventListener('resize', zoom)

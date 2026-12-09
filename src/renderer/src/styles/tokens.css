@@ -75,7 +75,7 @@
   --font-ui: 'Hanken Grotesk Variable', 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', 'Geist Mono', 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
   --window-corner: calc(var(--window-radius, 0px) / var(--zoom, 1));
-  --radius-card: max(calc(var(--window-corner) - var(--frame)), min(var(--window-corner), 8px));
+  --radius-card: max(calc(var(--window-corner) - var(--frame)), min(var(--window-corner), 8px), var(--card-floor, 0px));
   --radius-row: 9px;
   --radius-input: 10px;
   --radius-pop: 14px;
