@@ -3,6 +3,7 @@ import { appLogoPath, dockLogoPath } from './branding'
 import { join } from 'node:path'
 import type { Prefs } from '@shared/types'
 import { canBlurBehind, isTranslucent } from '@shared/frame'
+import { isExternalLink } from '@shared/links'
 
 const BG = { light: '#f6f3f2', dark: '#1c1b1b' }
 const CLEAR = '#00000000'
@@ -59,7 +60,8 @@ export function createWindow(prefs: Prefs): BrowserWindow {
   if (platform === 'darwin') win.setWindowButtonVisibility(false)
   win.once('ready-to-show', () => win.show())
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    // xterm's default link handler opens about:blank first; Windows would ask for an app to open it.
+    if (isExternalLink(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
 

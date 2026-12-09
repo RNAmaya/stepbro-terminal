@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import type { CreateRequest, InvokeMap, SendMap } from '@shared/ipc'
 import type { MenuItemSpec, Session } from '@shared/types'
 import { hostLogPath, normalizeProjectPath, stepDir } from '@shared/paths'
+import { isExternalLink } from '@shared/links'
 import { join } from 'node:path'
 import { readTranscriptDetails, transcriptPath } from './claude/transcript'
 import { buildLaunchSpec } from './presets/launchSpec'
@@ -147,7 +148,7 @@ export function registerIpc(ctx: Ctx): void {
 
   handle('menu:popup', (items: MenuItemSpec[]) => popupMenu(ctx, items))
   handle('app:openExternal', (url) => {
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+    if (isExternalLink(url)) void shell.openExternal(url)
   })
   handle('app:openPath', (p) => {
     void shell.openPath(p)
