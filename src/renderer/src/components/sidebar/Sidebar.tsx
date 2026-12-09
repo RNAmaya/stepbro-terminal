@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { FolderPlus, Plus, Settings, Ungroup } from 'lucide-react'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { useData } from '@/stores/data'
 import { usePrefs } from '@/stores/prefs'
 import { useUi } from '@/stores/ui'
-import type { SidebarProject, SidebarSession } from '@/lib/sidebarModel'
+import { spanningViews, type SidebarProject, type SidebarSession } from '@/lib/sidebarModel'
 import { useSidebarModel } from '@/lib/useSidebarModel'
 import { addDroppedFolders, addProject, reorderProjects, sidebarMenu } from '@/lib/actions'
 import { useFolderDrop } from '@/lib/folderDrop'
@@ -13,7 +13,8 @@ import { movedIds } from '@/lib/reorder'
 import { registry } from '@/terminal/TerminalRegistry'
 import { PROJECT_DRAG_TYPE, ProjectRow } from './ProjectRow'
 import { SessionRow } from './SessionRow'
-import { useReorder } from './useReorder'
+import { useSessionDrag } from './useSessionDrag'
+import { viewOf } from '@/lib/dragPlan'
 import { TopitoDock } from '../topito/Topito'
 import { t } from '@/lib/i18n'
 import { titled } from '@/lib/shortcuts'
@@ -28,6 +29,40 @@ function chunk(rows: SidebarSession[]): Array<{ view: number | null; rows: Sideb
     else out.push({ view: r.view, rows: [r] })
   }
   return out
+}
+
+function ViewBox({
+  view,
+  wide,
+  fresh,
+  insert,
+  drag,
+  children
+}: {
+  view: number
+  wide?: boolean
+  fresh: boolean
+  insert?: 'before' | 'after'
+  drag: Pick<ReturnType<typeof useSessionDrag>, 'onBoxOver' | 'onBoxDrop'>
+  children: React.ReactNode
+}) {
+  const active = useUi((s) => s.activeView === view)
+  const closeView = useUi((s) => s.closeView)
+  return (
+    <div
+      className={wide ? 'view-box view-box-wide' : 'view-box'}
+      data-on={active}
+      data-fresh={fresh || undefined}
+      data-insert={insert}
+      onDragOver={(e) => drag.onBoxOver(view, e)}
+      onDrop={(e) => drag.onBoxDrop(view, e)}
+    >
+      {children}
+      <button className="view-box-ungroup icon-btn" title={t('Ungroup: each session on its own')} onClick={() => closeView(view)}>
+        <Ungroup size={12} />
+      </button>
+    </div>
+  )
 }
 
 const MIN_W = 200
@@ -45,10 +80,8 @@ export function Sidebar() {
   const prefs = usePrefs((s) => s.prefs)
   const setPrefs = usePrefs((s) => s.set)
   const activeProject = useUi((s) => s.activeProject)
-  const activeView = useUi((s) => s.activeView)
   const draggingId = useUi((s) => s.dragging)
   const setSettingsOpen = useUi((s) => s.setSettingsOpen)
-  const closeView = useUi((s) => s.closeView)
   const width = prefs?.sidebarWidth ?? 240
   const collapsed = prefs?.sidebarCollapsed ?? false
   const peek = useUi((s) => s.sidebarPeek)
@@ -74,7 +107,11 @@ export function Sidebar() {
     if (!list.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     before.current = Flip.getState(list.current.querySelectorAll(selector))
   }, [])
-  const reorder = useReorder(model, remember)
+  // Joining remounts the row, so Flip cannot follow it; it plays an entrance instead.
+  const [landed, setLanded] = useState<{ moved: string; joined?: string } | null>(null)
+  const onMoved = useCallback((moved: string, joined?: string) => setLanded({ moved, joined }), [])
+  const isFresh = (ids: string[]): boolean => !!landed && ids.some((id) => id === landed.moved || id === landed.joined)
+  const sessionDrag = useSessionDrag(model, remember, onMoved)
 
   const [dragProject, setDragProject] = useState<string | null>(null)
   const [projectInsert, setProjectInsert] = useState<{ path: string; after: boolean } | null>(null)
@@ -225,7 +262,7 @@ export function Sidebar() {
     shownAs.current = floating
   })
 
-  const ins = reorder.insert
+  const ins = sessionDrag.insert
   const mark = (row: SidebarSession): 'before' | 'after' | undefined => (ins?.id === row.id ? (ins.after ? 'after' : 'before') : undefined)
   const [showAllArchived, setShowAllArchived] = useState<Set<string>>(() => new Set())
   const archivedLimit = prefs?.archivedShown ?? 5
@@ -254,24 +291,42 @@ export function Sidebar() {
       </>
     )
   }
+  const spanning = useMemo(() => spanningViews(model), [model])
   const rowsOf = (p: SidebarProject): React.ReactNode => {
     const sourceView = p.sessions.find((s) => s.id === draggingId)?.view ?? null
     return chunk(p.sessions).map((c) => {
-      const boxed = c.view !== null && c.rows.length > 1
-      const rows = c.rows.map((row) => (
-        <SessionRow key={row.key} row={row} insert={boxed && sourceView !== c.view ? undefined : mark(row)} onDragOver={reorder.onDragOver} onDrop={reorder.onDrop} />
-      ))
-      if (!boxed) return rows
+      const view = c.view
+      const rowProps = (row: SidebarSession) => ({
+        row,
+        join: sessionDrag.join === row.id,
+        fresh: landed?.moved === row.id,
+        onDragOver: sessionDrag.onDragOver,
+        onDrop: sessionDrag.onDrop
+      })
+      const wide = view === null ? undefined : spanning.get(view)
+      if (view !== null && wide) {
+        if (wide.anchor !== p.path) return null
+        return (
+          <ViewBox key={`view-${view}`} view={view} wide drag={sessionDrag} fresh={isFresh(wide.members.map((m) => m.row.id))}>
+            {wide.members.map((m, i) => (
+              <div key={m.row.key}>
+                {(i === 0 || wide.members[i - 1].project !== m.project) && <div className="view-box-caption">{m.project}</div>}
+                <SessionRow {...rowProps(m.row)} insert={viewOf(model, draggingId ?? '') === view ? mark(m.row) : undefined} />
+              </div>
+            ))}
+          </ViewBox>
+        )
+      }
+      const boxed = view !== null && c.rows.length > 1
+      const rows = c.rows.map((row) => <SessionRow key={row.key} {...rowProps(row)} insert={boxed && sourceView !== view ? undefined : mark(row)} />)
+      if (view === null || !boxed) return rows
       const first = c.rows[0]
       const last = c.rows[c.rows.length - 1]
-      const outside = ins && sourceView !== c.view && ((ins.id === first.id && !ins.after) || (ins.id === last.id && ins.after))
+      const outside = ins && sourceView !== view && ((ins.id === first.id && !ins.after) || (ins.id === last.id && ins.after))
       return (
-        <div key={`view-${c.view}`} className="view-box" data-on={c.view === activeView} data-insert={outside ? (ins.after ? 'after' : 'before') : undefined}>
+        <ViewBox key={`view-${view}`} view={view} drag={sessionDrag} fresh={isFresh(c.rows.map((r) => r.id))} insert={outside ? (ins.after ? 'after' : 'before') : undefined}>
           {rows}
-          <button className="view-box-ungroup icon-btn" title={t('Ungroup: each session on its own')} onClick={() => c.view !== null && closeView(c.view)}>
-            <Ungroup size={12} />
-          </button>
-        </div>
+        </ViewBox>
       )
     })
   }
@@ -282,7 +337,12 @@ export function Sidebar() {
         ref={list}
         className="scroll-thin flex-1 pl-1 pr-2 pt-1"
         style={{ width: 'var(--sidebar-w)' }}
-        onDragLeave={reorder.onDragLeave}
+        onDragLeave={sessionDrag.onDragLeave}
+        onDragOver={sessionDrag.onBlankOver}
+        onDrop={sessionDrag.onBlankDrop}
+        onAnimationEnd={(e) => {
+          if (e.animationName === 'row-join') setLanded(null)
+        }}
         onContextMenu={(e) => {
           if ((e.target as HTMLElement).closest('.row')) return
           e.preventDefault()

@@ -14,11 +14,13 @@ import { t } from '@/lib/i18n'
 interface Props {
   row: SidebarSession
   insert?: 'before' | 'after'
+  join?: boolean
+  fresh?: boolean
   onDragOver?: (row: SidebarSession, e: React.DragEvent) => void
   onDrop?: (row: SidebarSession, e: React.DragEvent) => void
 }
 
-export function SessionRow({ row, insert, onDragOver, onDrop }: Props) {
+export function SessionRow({ row, insert, join, fresh, onDragOver, onDrop }: Props) {
   const activeId = useUi((s) => s.activeId)
   const lifted = useUi((s) => s.dragging === row.id)
   const renamingId = useUi((s) => s.renamingId)
@@ -44,6 +46,8 @@ export function SessionRow({ row, insert, onDragOver, onDrop }: Props) {
       data-active={active}
       data-archived={archived || undefined}
       data-insert={insert}
+      data-join={join || undefined}
+      data-fresh={fresh || undefined}
       title={row.session.projectPath}
       draggable={!archived}
       onDragStart={(e) => {

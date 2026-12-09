@@ -642,6 +642,8 @@ export const es: Record<string, string> = {
   '{n} more archived': '{n} archivadas más',
   'Show fewer': 'Mostrar menos',
   'Archived sessions shown per folder': 'Sesiones archivadas visibles por carpeta',
+  'Drop a session on another to view them side by side': 'Soltar una sesión sobre otra para verlas en paralelo',
+  'Drag a session onto the middle of another in the sidebar and they share one view. The edges still reorder.': 'Arrastra una sesión al centro de otra en la barra lateral y comparten una vista. Los bordes siguen reordenando.',
   'The rest wait behind a "more" row.': 'El resto espera tras una fila de "más".',
   'New versions download in the background and install when you restart.': 'Las versiones nuevas se descargan en segundo plano y se instalan al reiniciar.',
   'New versions are announced here and in the title bar. The download page has the installer for your system.': 'Las versiones nuevas se anuncian aquí y en la barra de título. La página de descarga tiene el instalador para tu sistema.',

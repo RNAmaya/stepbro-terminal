@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canResume, defaultTitle, orderRows, type SidebarSession } from './sidebarModel'
+import { canResume, defaultTitle, orderRows, spanningViews, type SidebarProject, type SidebarSession } from './sidebarModel'
 
 const row = (id: string, order: number, view: number | null = null, pinned = false): SidebarSession =>
   ({ key: id, id, title: id, status: 'idle', presetId: 'shell', pinned, lastAt: 0, view, session: { order, createdAt: order } }) as unknown as SidebarSession
@@ -43,5 +43,21 @@ describe('defaultTitle', () => {
     expect(defaultTitle({ presetId: 'shell', agent: { detectedPreset: 'claude' } } as never)).toBe('Claude')
     expect(defaultTitle({ presetId: 'shell', agent: {} } as never)).toBe('Shell')
     expect(defaultTitle({ presetId: 'codex', agent: {} } as never)).toBe('Codex')
+  })
+})
+
+describe('spanningViews', () => {
+  const project = (path: string, sessions: SidebarSession[]): SidebarProject => ({ path, name: path, sessions, archived: [], collapsed: false, lastAt: 0 })
+
+  it('gathers a view whose sessions sit in different folders under the first folder', () => {
+    const model = [project('front', [row('a', 0, 0), row('x', 1)]), project('back', [row('b', 0, 0)])]
+    const wide = spanningViews(model).get(0)
+    expect(wide?.anchor).toBe('front')
+    expect(wide?.members.map((m) => [m.row.id, m.project])).toEqual([['a', 'front'], ['b', 'back']])
+  })
+
+  it('leaves a view inside one folder to the regular box', () => {
+    const model = [project('front', [row('a', 0, 0), row('b', 1, 0)]), project('back', [row('c', 0)])]
+    expect(spanningViews(model).size).toBe(0)
   })
 })

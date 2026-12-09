@@ -188,13 +188,16 @@ export function TerminalPage() {
         <Row label={t('Resume sessions on launch')}>
           <Toggle value={p.resumeOnLaunch} onChange={(resumeOnLaunch) => upd({ resumeOnLaunch })} />
         </Row>
+        <Row label={t('Drop a session on another to view them side by side')} hint={t('Drag a session onto the middle of another in the sidebar and they share one view. The edges still reorder.')}>
+          <Toggle value={p.dropToSplit ?? true} onChange={(dropToSplit) => upd({ dropToSplit })} />
+        </Row>
         <Row label={t('Archived sessions shown per folder')} hint={t('The rest wait behind a "more" row.')}>
           <Slider value={p.archivedShown ?? 5} min={0} max={20} onChange={(archivedShown) => upd({ archivedShown })} />
         </Row>
       </Section>
 
       <Footer>
-        <SmallButton onClick={() => upd({ shell: undefined, cursorStyle: 'bar', cursorBlink: true, copyOnSelect: true, scrollback: 5000, resumeOnLaunch: true })}>{t('Revert to default')}</SmallButton>
+        <SmallButton onClick={() => upd({ shell: undefined, cursorStyle: 'bar', cursorBlink: true, copyOnSelect: true, scrollback: 5000, resumeOnLaunch: true, dropToSplit: undefined })}>{t('Revert to default')}</SmallButton>
       </Footer>
     </>
   )

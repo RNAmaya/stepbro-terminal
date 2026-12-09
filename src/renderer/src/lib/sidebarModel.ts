@@ -109,3 +109,28 @@ export function defaultTitle(s: Session): string {
 export function flatSessions(model: SidebarProject[]): SidebarSession[] {
   return model.flatMap((p) => p.sessions)
 }
+
+export interface SpanningView {
+  anchor: string
+  members: Array<{ row: SidebarSession; project: string }>
+}
+
+export function spanningViews(model: SidebarProject[]): Map<number, SpanningView> {
+  const byView = new Map<number, SpanningView>()
+  const folders = new Map<number, Set<string>>()
+  for (const p of model) {
+    for (const row of p.sessions) {
+      if (row.view === null) continue
+      let entry = byView.get(row.view)
+      if (!entry) {
+        entry = { anchor: p.path, members: [] }
+        byView.set(row.view, entry)
+        folders.set(row.view, new Set())
+      }
+      entry.members.push({ row, project: p.name })
+      folders.get(row.view)!.add(p.path)
+    }
+  }
+  for (const [view, set] of folders) if (set.size < 2) byView.delete(view)
+  return byView
+}

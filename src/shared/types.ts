@@ -193,6 +193,7 @@ export interface Prefs {
   deepseekModel?: 'pro' | 'flash' | 'custom'
   deepseekModelId?: string
   archivedShown?: number
+  dropToSplit?: boolean
   shell?: string
   presetUsage: Record<string, number>
   flagHints: boolean
